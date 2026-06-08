@@ -5,6 +5,7 @@ import InputArea from './components/InputArea';
 import TypingIndicator from './components/TypingIndicator';
 import { sendChatMessage } from './services/api';
 import useSpeechToText from './hooks/useSpeechToText';
+import { fetchPexelsImage } from './services/pexels';
 
 export default function App() {
   const [messages, setMessages] = useState([]);
@@ -60,13 +61,20 @@ export default function App() {
       // Send query to FastAPI backend
       const response = await sendChatMessage(query);
 
+      // Media routing logic based on categories
+      let image = null;
+      const mediaCategories = ['person', 'place', 'object', 'tutorial'];
+      if (mediaCategories.includes(response.category) && response.mediaQuery) {
+        image = await fetchPexelsImage(response.mediaQuery);
+      }
+
       // Append assistant message
       const assistantMsg = {
         id: Date.now() + '-assistant',
         sender: 'assistant',
         text: response.answer,
         category: response.category,
-        image: null, // Image integration will happen in Phase 5
+        image: image,
         timestamp: new Date(),
       };
 
