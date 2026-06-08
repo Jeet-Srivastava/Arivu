@@ -1,122 +1,160 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import React, { useState, useEffect, useRef } from 'react';
+import { Sparkles } from 'lucide-react';
+import ChatMessage from './components/ChatMessage';
+import InputArea from './components/InputArea';
+import TypingIndicator from './components/TypingIndicator';
+import { sendChatMessage } from './services/api';
 
-function App() {
-  const [count, setCount] = useState(0)
+export default function App() {
+  const [messages, setMessages] = useState([]);
+  const [inputValue, setInputValue] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  
+  const messagesEndRef = useRef(null);
+
+  // Check if browser SpeechRecognition is supported
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    setSpeechSupported(!!SpeechRecognition);
+  }, []);
+
+  // Auto scroll to bottom when new messages arrive
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, isLoading]);
+
+  // Handle message submission
+  const handleSendMessage = async (customQuery = '') => {
+    const query = (customQuery || inputValue).trim();
+    if (!query) return;
+
+    // Add user message
+    const userMsg = {
+      id: Date.now() + '-user',
+      sender: 'user',
+      text: query,
+      timestamp: new Date(),
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setInputValue('');
+    setIsLoading(true);
+
+    try {
+      // Send query to FastAPI backend
+      const response = await sendChatMessage(query);
+
+      // Append assistant message
+      const assistantMsg = {
+        id: Date.now() + '-assistant',
+        sender: 'assistant',
+        text: response.answer,
+        category: response.category,
+        image: null, // Image integration will happen in Phase 5
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, assistantMsg]);
+    } catch (error) {
+      console.error('Failed to get answer:', error);
+      
+      const errorMsg = {
+        id: Date.now() + '-assistant',
+        sender: 'assistant',
+        text: 'Sorry, I encountered an issue connecting to the brain. Please try again.',
+        category: 'general',
+        image: null,
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, errorMsg]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Mock microphone toggle for Phase 2
+  const handleToggleRecording = () => {
+    setIsRecording(!isRecording);
+    // Voice recognition will be fully wired in Phase 4
+  };
+
+  const welcomeSuggestions = [
+    { title: 'Who is Narendra Modi?', desc: 'Asks about a person', query: 'Who is Narendra Modi?' },
+    { title: 'Describe Kyoto, Japan', desc: 'Asks about a place', query: 'Describe Kyoto, Japan' },
+    { title: 'How does an engine work?', desc: 'Asks about an object', query: 'How does an engine work?' },
+    { title: 'Bubble sort tutorial', desc: 'Asks for a tutorial guide', query: 'Write a quick bubble sort tutorial' },
+  ];
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div className="app-container">
+      {/* Brand Header */}
+      <header className="app-header">
+        <div className="app-brand">
+          <div className="brand-logo-container">
+            <Sparkles size={20} color="#fff" />
+          </div>
+          <span className="brand-name">Arivu AI</span>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
+        <div className="brand-status">
+          <span className="status-dot"></span>
+          <span>Assistant Online</span>
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
+      {/* Main Messages Window */}
+      <div className="messages-container">
+        {messages.length === 0 ? (
+          <div className="welcome-screen">
+            <div className="welcome-logo">
+              <Sparkles size={36} color="#fff" />
+            </div>
+            <h1 className="welcome-title">I am Arivu, your AI assistant</h1>
+            <p className="welcome-subtitle">
+              Ask me about people, places, objects, coding problems, or anything else. I will classify your query and fetch matching media!
+            </p>
+            <div className="welcome-suggestions">
+              {welcomeSuggestions.map((sug, i) => (
+                <div
+                  key={i}
+                  className="suggestion-card"
+                  onClick={() => handleSendMessage(sug.query)}
+                >
+                  <div className="suggestion-card-title">{sug.title}</div>
+                  <div className="suggestion-card-desc">{sug.desc}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((msg) => (
+            <ChatMessage key={msg.id} message={msg} />
+          ))
+        )}
+        
+        {/* Loading/Typing Indicator */}
+        {isLoading && <TypingIndicator />}
+        
+        {/* Scroll anchor */}
+        <div ref={messagesEndRef} />
+      </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {/* Message Composer Panel */}
+      <InputArea
+        value={inputValue}
+        onChange={setInputValue}
+        onSubmit={() => handleSendMessage()}
+        isRecording={isRecording}
+        onToggleRecording={handleToggleRecording}
+        isLoading={isLoading}
+        speechSupported={speechSupported}
+      />
+    </div>
+  );
 }
-
-export default App
