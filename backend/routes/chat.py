@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+from services.groq_service import generate_ai_response
 
 router = APIRouter()
 
@@ -17,9 +18,11 @@ async def chat_endpoint(payload: ChatRequest):
     if not query:
         raise HTTPException(status_code=400, detail="Query cannot be empty")
     
-    # Mock response for Phase 1 verification
+    # Process query using Llama 3.1 via Groq
+    ai_response = await generate_ai_response(query)
+    
     return ChatResponse(
-        answer=f"Hi there! This is a mock connection test response for query: '{query}'.",
-        category="general",
-        mediaQuery=query
+        answer=ai_response["answer"],
+        category=ai_response["category"],
+        mediaQuery=ai_response["mediaQuery"]
     )
