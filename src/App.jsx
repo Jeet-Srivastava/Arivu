@@ -4,21 +4,31 @@ import ChatMessage from './components/ChatMessage';
 import InputArea from './components/InputArea';
 import TypingIndicator from './components/TypingIndicator';
 import { sendChatMessage } from './services/api';
+import useSpeechToText from './hooks/useSpeechToText';
 
 export default function App() {
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [speechSupported, setSpeechSupported] = useState(false);
+  
+  const {
+    isRecording,
+    transcript,
+    setTranscript,
+    startRecording,
+    stopRecording,
+    speechSupported,
+  } = useSpeechToText();
   
   const messagesEndRef = useRef(null);
 
-  // Check if browser SpeechRecognition is supported
+  // Update input text when voice transcript is generated
   useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    setSpeechSupported(!!SpeechRecognition);
-  }, []);
+    if (transcript) {
+      setInputValue(transcript);
+      setTranscript(''); // Clear hook copy so user can edit in textfield
+    }
+  }, [transcript, setTranscript]);
 
   // Auto scroll to bottom when new messages arrive
   const scrollToBottom = () => {
@@ -79,10 +89,13 @@ export default function App() {
     }
   };
 
-  // Mock microphone toggle for Phase 2
+  // Toggle microphone recording state
   const handleToggleRecording = () => {
-    setIsRecording(!isRecording);
-    // Voice recognition will be fully wired in Phase 4
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
   };
 
   const welcomeSuggestions = [
